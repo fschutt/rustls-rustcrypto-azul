@@ -83,8 +83,18 @@ struct Case {
 }
 
 impl Case {
-    fn new(suite: SupportedCipherSuite, kx: &'static dyn SupportedKxGroup, server: &'static str) -> Self {
-        Case { suite, kx, server, server_key: None, client: None }
+    fn new(
+        suite: SupportedCipherSuite,
+        kx: &'static dyn SupportedKxGroup,
+        server: &'static str,
+    ) -> Self {
+        Case {
+            suite,
+            kx,
+            server,
+            server_key: None,
+            client: None,
+        }
     }
 
     fn run(&self) {
@@ -132,17 +142,22 @@ impl Case {
         };
 
         let name = ServerName::try_from("localhost").unwrap();
-        let mut client: Connection =
-            ClientConnection::new(Arc::new(client_config), name).unwrap().into();
-        let mut server: Connection =
-            ServerConnection::new(Arc::new(server_config)).unwrap().into();
+        let mut client: Connection = ClientConnection::new(Arc::new(client_config), name)
+            .unwrap()
+            .into();
+        let mut server: Connection = ServerConnection::new(Arc::new(server_config))
+            .unwrap()
+            .into();
 
         for _ in 0..16 {
             if pump(&mut client, &mut server) + pump(&mut server, &mut client) == 0 {
                 break;
             }
         }
-        assert!(!client.is_handshaking() && !server.is_handshaking(), "{self}: handshake stalled");
+        assert!(
+            !client.is_handshaking() && !server.is_handshaking(),
+            "{self}: handshake stalled"
+        );
         for side in [&client, &server] {
             assert_eq!(side.negotiated_cipher_suite(), Some(self.suite), "{self}");
             assert_eq!(side.protocol_version(), Some(version.version), "{self}");
@@ -150,17 +165,30 @@ impl Case {
             assert_eq!(group, Some(self.kx.name()), "{self}");
         }
         if let (Some(_), Connection::Server(s)) = (self.client, &server) {
-            assert!(s.peer_certificates().is_some_and(|c| c.len() == 1), "{self}");
+            assert!(
+                s.peer_certificates().is_some_and(|c| c.len() == 1),
+                "{self}"
+            );
         }
 
         send(&mut client, &mut server, b"ping from the client");
-        send(&mut server, &mut client, b"pong from the server, a little longer than the ping");
+        send(
+            &mut server,
+            &mut client,
+            b"pong from the server, a little longer than the ping",
+        );
     }
 }
 
 impl std::fmt::Display for Case {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?} / {:?} / {}", self.suite.suite(), self.kx.name(), self.server)?;
+        write!(
+            f,
+            "{:?} / {:?} / {}",
+            self.suite.suite(),
+            self.kx.name(),
+            self.server
+        )?;
         if let Some(k) = self.server_key {
             write!(f, " (key {k})")?;
         }
@@ -235,16 +263,27 @@ fn client_certificates() {
 #[cfg(feature = "tls12")]
 #[test]
 fn tls12_client_certificate() {
-    let mut case =
-        Case::new(provider::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, kx_groups()[1], "rsa");
+    let mut case = Case::new(
+        provider::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        kx_groups()[1],
+        "rsa",
+    );
     case.client = Some("p256");
     case.run();
 }
 
 #[test]
 fn sec1_and_pkcs1_keys_sign_handshakes() {
-    for (server, file) in [("p256", "p256.sec1.key"), ("p384", "p384.sec1.key"), ("rsa", "rsa.pkcs1.key")] {
-        let mut case = Case::new(provider::TLS13_CHACHA20_POLY1305_SHA256, kx_groups()[2], server);
+    for (server, file) in [
+        ("p256", "p256.sec1.key"),
+        ("p384", "p384.sec1.key"),
+        ("rsa", "rsa.pkcs1.key"),
+    ] {
+        let mut case = Case::new(
+            provider::TLS13_CHACHA20_POLY1305_SHA256,
+            kx_groups()[2],
+            server,
+        );
         case.server_key = Some(file);
         case.run();
     }
@@ -300,9 +339,12 @@ fn a_wrong_ca_is_refused() {
         .with_no_client_auth();
 
     let name = ServerName::try_from("localhost").unwrap();
-    let mut client: Connection =
-        ClientConnection::new(Arc::new(client_config), name).unwrap().into();
-    let mut server: Connection = ServerConnection::new(Arc::new(server_config)).unwrap().into();
+    let mut client: Connection = ClientConnection::new(Arc::new(client_config), name)
+        .unwrap()
+        .into();
+    let mut server: Connection = ServerConnection::new(Arc::new(server_config))
+        .unwrap()
+        .into();
     let mut failed = None;
     for _ in 0..16 {
         pump(&mut client, &mut server);
