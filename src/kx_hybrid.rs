@@ -23,7 +23,6 @@ use alloc::vec::Vec;
 
 use crypto_common::Generate as _;
 use getrandom::rand_core::UnwrapErr;
-use ml_kem::Generate as _;
 use ml_kem::{Decapsulate, Encapsulate as _, KeyExport};
 use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, SharedSecret, SupportedKxGroup};
 use rustls::{Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
