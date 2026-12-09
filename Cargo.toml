@@ -53,6 +53,8 @@ sec1 = { version = "0.8", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 signature = { version = "3", default-features = false }
 x25519-dalek = { version = "3", default-features = false }
+# The post-quantum half of the hybrid key exchange groups (src/kx_hybrid.rs).
+ml-kem = { version = "0.3", default-features = false, features = ["alloc", "zeroize"] }
 
 [features]
 default = ["std", "tls12", "zeroize"]

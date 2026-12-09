@@ -52,6 +52,28 @@ use rustls::SignatureScheme;
 #[derive(Debug)]
 pub struct Provider;
 
+/// The provider with the post-quantum hybrid groups first, then the classical ones: a server that
+/// knows `SecP384r1MLKEM1024` or `X25519MLKEM768` gets a hybrid exchange, any other server still
+/// completes with X25519, P-256 or P-384. Use [`provider_post_quantum_only`] for a peer that must
+/// not fall back.
+pub fn provider_hybrid() -> CryptoProvider {
+    let mut provider = provider();
+    let mut groups = kx_hybrid::ALL_HYBRID_KX_GROUPS.to_vec();
+    groups.extend(provider.kx_groups);
+    provider.kx_groups = groups;
+    provider
+}
+
+/// The provider for a peer that must not fall back to a classical group: TLS 1.3 only, and the
+/// hybrid groups only. A server that offers no hybrid group gets a failed handshake, never a
+/// classical one.
+pub fn provider_post_quantum_only() -> CryptoProvider {
+    let mut provider = provider();
+    provider.cipher_suites = TLS13_SUITES.to_vec();
+    provider.kx_groups = kx_hybrid::ALL_HYBRID_KX_GROUPS.to_vec();
+    provider
+}
+
 pub fn provider() -> CryptoProvider {
     CryptoProvider {
         cipher_suites: ALL_CIPHER_SUITES.to_vec(),
@@ -264,6 +286,7 @@ mod aead;
 mod hash;
 mod hmac;
 mod kx;
+pub mod kx_hybrid;
 mod misc;
 pub mod quic;
 pub mod sign;

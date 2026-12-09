@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+- The hybrid key exchange groups `SecP384r1MLKEM1024` (0x11ED) and `X25519MLKEM768` (0x11EC) for
+  TLS 1.3, in `kx_hybrid`. The ML-KEM half is the `ml-kem` crate, which is not audited.
+- `provider_hybrid()`: the hybrid groups first, then the classical ones. A server without a hybrid
+  group still gets a classical exchange.
+- `provider_post_quantum_only()`: TLS 1.3 and the hybrid groups only. A server without a hybrid
+  group gets a failed handshake.
+- `tests/hybrid.rs`: share sizes, the layout checked against a second peer written in the test,
+  refused shares, handshakes in memory, and the downgrade rules.
+
+`provider()` is unchanged.
+
 ## rustls-rustcrypto-azul 0.1.1 - 2026-11-20
 
 ### Changed
