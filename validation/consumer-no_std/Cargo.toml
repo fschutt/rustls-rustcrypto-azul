@@ -6,5 +6,5 @@ edition = "2021"
 # See more keys and their definitions at https://doc.rust-lang.orxg/cargo/reference/manifest.html
 
 [dependencies]
-rustls-rustcrypto = { path = "../../" }
+rustls-rustcrypto = { package = "rustls-rustcrypto-azul", path = "../../" }
 rustls = { version = "0.23", default-features = false }

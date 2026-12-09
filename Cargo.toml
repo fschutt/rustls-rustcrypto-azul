@@ -6,7 +6,7 @@ RustCrypto organization (azul's fork of rustls-rustcrypto: the unreleased upstre
 elliptic-curve 0.14 / crypto-bigint 0.7 generation, published so dependents need no [patch];
 otherwise upstream's code)
 """
-version = "0.1.1"
+version = "0.1.2"
 authors = ["RustCrypto Developers"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"
@@ -15,7 +15,7 @@ homepage = "https://github.com/RustCrypto/rustls-rustcrypto"
 categories = ["cryptography", "no-std"]
 keywords = ["rustls", "tls"]
 edition = "2021"
-rust-version = "1.87"
+rust-version = "1.89"
 resolver = "1" # Hack to enable the `custom` feature of `getrandom`
 
 # The library keeps upstream's name, so code written against rustls-rustcrypto
@@ -53,9 +53,26 @@ sec1 = { version = "0.8", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 signature = { version = "3", default-features = false }
 x25519-dalek = { version = "3", default-features = false }
+# The post-quantum half of the hybrid key exchange groups (src/kx_hybrid.rs).
+# ml-kem 0.2.3: a workspace holds one `kem` crate and the Azlin crates are on this line (0.2.3 pins
+# `kem =0.3.0-pre.0`). The random bytes come from `getrandom` and go through the deterministic
+# interface (a 64-byte seed, a 32-byte message), see `src/mlkem.rs`.
+ml-kem = { version = "0.2.3", default-features = false, features = ["deterministic", "zeroize"] }
+# Named apart from the crate's own `zeroize` feature.
+zeroize_crate = { package = "zeroize", version = "1.8", default-features = false }
+
+# These two tests build `ClientConnection` and `builder_with_provider`, which rustls only has with
+# its `std` feature. The no_std test row (`--no-default-features --features tls12,alloc`) skips them.
+[[test]]
+name = "handshake"
+required-features = ["std"]
+
+[[test]]
+name = "hybrid"
+required-features = ["std"]
 
 [features]
-default = ["std", "tls12", "zeroize"]
+default =["std", "tls12", "zeroize"]
 logging = ["rustls/logging"]
 tls12 = ["rustls/tls12"]
 
