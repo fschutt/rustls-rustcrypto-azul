@@ -61,8 +61,18 @@ ml-kem = { version = "0.2.3", default-features = false, features = ["determinist
 # Named apart from the crate's own `zeroize` feature.
 zeroize_crate = { package = "zeroize", version = "1.8", default-features = false }
 
+# These two tests build `ClientConnection` and `builder_with_provider`, which rustls only has with
+# its `std` feature. The no_std test row (`--no-default-features --features tls12,alloc`) skips them.
+[[test]]
+name = "handshake"
+required-features = ["std"]
+
+[[test]]
+name = "hybrid"
+required-features = ["std"]
+
 [features]
-default = ["std", "tls12", "zeroize"]
+default =["std", "tls12", "zeroize"]
 logging = ["rustls/logging"]
 tls12 = ["rustls/tls12"]
 
