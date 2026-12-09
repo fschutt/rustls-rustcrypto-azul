@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The hybrid key exchange groups `SecP384r1MLKEM1024` (0x11ED) and `X25519MLKEM768` (0x11EC) for
-  TLS 1.3, in `kx_hybrid`. The ML-KEM half is the `ml-kem` crate, which is not audited.
+  TLS 1.3, in `kx_hybrid`. The ML-KEM half is the `ml-kem` crate 0.2.3, which is not audited. It
+  stays on the 0.2 line so that it shares a workspace with crates that pin that line. The random
+  bytes come from `getrandom` (a 64-byte seed, a 32-byte message).
 - `provider_hybrid()`: the hybrid groups first, then the classical ones. A server without a hybrid
   group still gets a classical exchange.
 - `provider_post_quantum_only()`: TLS 1.3 and the hybrid groups only. A server without a hybrid
@@ -18,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused shares, handshakes in memory, and the downgrade rules.
 
 `provider()` is unchanged.
+
+### Changed
+- The toolchain of the CI rows and `rust-version` are 1.89: `aes` 0.9.3 needs it, so 1.85 and 1.87
+  never resolved.
 
 ## rustls-rustcrypto-azul 0.1.1 - 2026-11-20
 

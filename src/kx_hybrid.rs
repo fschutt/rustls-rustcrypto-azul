@@ -23,9 +23,10 @@ use alloc::vec::Vec;
 
 use crypto_common::Generate as _;
 use getrandom::rand_core::UnwrapErr;
-use ml_kem::{Decapsulate, Encapsulate as _, KeyExport};
 use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, SharedSecret, SupportedKxGroup};
 use rustls::{Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
+
+use crate::mlkem::{mlkem1024, mlkem768};
 
 /// The IANA code point of `X25519MLKEM768`.
 pub const X25519_MLKEM768_CODEPOINT: u16 = 0x11EC;
@@ -71,11 +72,9 @@ impl SupportedKxGroup for X25519MlKem768 {
         let mut rng = UnwrapErr(getrandom::SysRng);
         let x_secret = x25519_dalek::EphemeralSecret::random_from_rng(&mut rng);
         let x_public = x25519_dalek::PublicKey::from(&x_secret);
-        let dk = ml_kem::DecapsulationKey768::try_generate_from_rng(&mut getrandom::SysRng)
-            .map_err(|_| no_randomness())?;
-        let ek = dk.encapsulation_key().to_bytes();
+        let (dk, ek) = mlkem768::generate()?;
         let mut share = Vec::with_capacity(MLKEM768_EK + X25519_LEN);
-        share.extend_from_slice(ek.as_slice());
+        share.extend_from_slice(&ek);
         share.extend_from_slice(x_public.as_bytes());
         Ok(Box::new(X25519MlKem768Active {
             x_secret,
@@ -89,11 +88,8 @@ impl SupportedKxGroup for X25519MlKem768 {
             return Err(invalid_share());
         }
         let (ek_bytes, x_bytes) = client_share.split_at(MLKEM768_EK);
-        let key = ml_kem::Key::<ml_kem::EncapsulationKey768>::try_from(ek_bytes)
-            .map_err(|_| invalid_share())?;
-        let ek = ml_kem::EncapsulationKey768::new(&key).map_err(|_| invalid_share())?;
+        let (ct, kem_secret) = mlkem768::encapsulate(ek_bytes)?;
         let mut rng = UnwrapErr(getrandom::SysRng);
-        let (ct, kem_secret) = ek.encapsulate_with_rng(&mut rng);
         let x_secret = x25519_dalek::EphemeralSecret::random_from_rng(&mut rng);
         let x_public = x25519_dalek::PublicKey::from(&x_secret);
         let x_shared = x_secret.diffie_hellman(&x25519_public(x_bytes)?);
@@ -102,12 +98,12 @@ impl SupportedKxGroup for X25519MlKem768 {
         }
 
         let mut pub_key = Vec::with_capacity(MLKEM768_CT + X25519_LEN);
-        pub_key.extend_from_slice(ct.as_slice());
+        pub_key.extend_from_slice(&ct);
         pub_key.extend_from_slice(x_public.as_bytes());
         Ok(CompletedKeyExchange {
             group: self.name(),
             pub_key,
-            secret: joined_secret(kem_secret.as_slice(), x_shared.as_bytes()),
+            secret: joined_secret(&kem_secret, x_shared.as_bytes()),
         })
     }
 
@@ -122,7 +118,7 @@ impl SupportedKxGroup for X25519MlKem768 {
 
 struct X25519MlKem768Active {
     x_secret: x25519_dalek::EphemeralSecret,
-    dk: ml_kem::DecapsulationKey768,
+    dk: mlkem768::DecapsulationKey,
     share: Vec<u8>,
 }
 
@@ -133,13 +129,12 @@ impl ActiveKeyExchange for X25519MlKem768Active {
         }
         let this = *self;
         let (ct_bytes, x_bytes) = peer.split_at(MLKEM768_CT);
-        let ct = ml_kem::ml_kem_768::Ciphertext::try_from(ct_bytes).map_err(|_| invalid_share())?;
-        let kem_secret = this.dk.decapsulate(&ct);
+        let kem_secret = mlkem768::decapsulate(&this.dk, ct_bytes)?;
         let x_shared = this.x_secret.diffie_hellman(&x25519_public(x_bytes)?);
         if !x_shared.was_contributory() {
             return Err(invalid_share());
         }
-        Ok(joined_secret(kem_secret.as_slice(), x_shared.as_bytes()))
+        Ok(joined_secret(&kem_secret, x_shared.as_bytes()))
     }
 
     fn pub_key(&self) -> &[u8] {
@@ -163,12 +158,10 @@ impl SupportedKxGroup for SecP384r1MlKem1024 {
         let ec_secret = p384::ecdh::EphemeralSecret::try_generate_from_rng(&mut rng)
             .map_err(|_| no_randomness())?;
         let ec_public: p384::PublicKey = (&ec_secret).into();
-        let dk = ml_kem::DecapsulationKey1024::try_generate_from_rng(&mut getrandom::SysRng)
-            .map_err(|_| no_randomness())?;
-        let ek = dk.encapsulation_key().to_bytes();
+        let (dk, ek) = mlkem1024::generate()?;
         let mut share = Vec::with_capacity(P384_POINT + MLKEM1024_EK);
         share.extend_from_slice(&ec_public.to_sec1_bytes());
-        share.extend_from_slice(ek.as_slice());
+        share.extend_from_slice(&ek);
         if share.len() != P384_POINT + MLKEM1024_EK {
             return Err(Error::General(
                 "P-384 key share has an unexpected length".into(),
@@ -188,11 +181,8 @@ impl SupportedKxGroup for SecP384r1MlKem1024 {
         let (point_bytes, ek_bytes) = client_share.split_at(P384_POINT);
         let their_point =
             p384::PublicKey::from_sec1_bytes(point_bytes).map_err(|_| invalid_share())?;
-        let key = ml_kem::Key::<ml_kem::EncapsulationKey1024>::try_from(ek_bytes)
-            .map_err(|_| invalid_share())?;
-        let ek = ml_kem::EncapsulationKey1024::new(&key).map_err(|_| invalid_share())?;
+        let (ct, kem_secret) = mlkem1024::encapsulate(ek_bytes)?;
         let mut rng = UnwrapErr(getrandom::SysRng);
-        let (ct, kem_secret) = ek.encapsulate_with_rng(&mut rng);
         let ec_secret = p384::ecdh::EphemeralSecret::try_generate_from_rng(&mut rng)
             .map_err(|_| no_randomness())?;
         let ec_public: p384::PublicKey = (&ec_secret).into();
@@ -200,14 +190,11 @@ impl SupportedKxGroup for SecP384r1MlKem1024 {
 
         let mut pub_key = Vec::with_capacity(P384_POINT + MLKEM1024_CT);
         pub_key.extend_from_slice(&ec_public.to_sec1_bytes());
-        pub_key.extend_from_slice(ct.as_slice());
+        pub_key.extend_from_slice(&ct);
         Ok(CompletedKeyExchange {
             group: self.name(),
             pub_key,
-            secret: joined_secret(
-                ec_shared.raw_secret_bytes().as_slice(),
-                kem_secret.as_slice(),
-            ),
+            secret: joined_secret(ec_shared.raw_secret_bytes().as_slice(), &kem_secret),
         })
     }
 
@@ -222,7 +209,7 @@ impl SupportedKxGroup for SecP384r1MlKem1024 {
 
 struct SecP384r1MlKem1024Active {
     ec_secret: p384::ecdh::EphemeralSecret,
-    dk: ml_kem::DecapsulationKey1024,
+    dk: mlkem1024::DecapsulationKey,
     share: Vec<u8>,
 }
 
@@ -235,13 +222,11 @@ impl ActiveKeyExchange for SecP384r1MlKem1024Active {
         let (point_bytes, ct_bytes) = peer.split_at(P384_POINT);
         let their_point =
             p384::PublicKey::from_sec1_bytes(point_bytes).map_err(|_| invalid_share())?;
-        let ct =
-            ml_kem::ml_kem_1024::Ciphertext::try_from(ct_bytes).map_err(|_| invalid_share())?;
-        let kem_secret = this.dk.decapsulate(&ct);
+        let kem_secret = mlkem1024::decapsulate(&this.dk, ct_bytes)?;
         let ec_shared = this.ec_secret.diffie_hellman(&their_point);
         Ok(joined_secret(
             ec_shared.raw_secret_bytes().as_slice(),
-            kem_secret.as_slice(),
+            &kem_secret,
         ))
     }
 

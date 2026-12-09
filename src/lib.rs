@@ -287,6 +287,7 @@ mod hash;
 mod hmac;
 mod kx;
 pub mod kx_hybrid;
+mod mlkem;
 mod misc;
 pub mod quic;
 pub mod sign;
