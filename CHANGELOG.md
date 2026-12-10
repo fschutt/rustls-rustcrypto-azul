@@ -5,7 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## rustls-rustcrypto-azul 0.1.3 - 2026-12-10
+
+### Changed
+- The ML-KEM half of the hybrid groups is `ml-kem` 0.3.4 on the stable `kem` 0.3.0. 0.1.2 used
+  `ml-kem` 0.2.3, which pins `kem =0.3.0-pre.0`. A crate that uses `ml-kem` 0.3 cannot share a
+  dependency graph with that. The groups, the code points and the bytes on the wire are the same.
+  A key pair now comes from a 64-byte seed through `DecapsulationKey::from_seed`.
+
+## rustls-rustcrypto-azul 0.1.2 - 2026-12-10
 
 ### Added
 - The hybrid key exchange groups `SecP384r1MLKEM1024` (0x11ED) and `X25519MLKEM768` (0x11EC) for
