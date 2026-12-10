@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use ml_kem::kem::Decapsulate;
-use ml_kem::{EncodedSizeUser, KemCore, B32};
+use ml_kem::kem::Decapsulator;
+use ml_kem::{Decapsulate, KeyExport, Seed};
 use rustls::client::WebPkiServerVerifier;
 use rustls::crypto::{CryptoProvider, SupportedKxGroup};
 use rustls::pki_types::pem::PemObject;
@@ -25,6 +25,13 @@ use rustls_rustcrypto as provider;
 use rustls_rustcrypto::kx_hybrid::{
     SecP384r1MlKem1024, X25519MlKem768, SECP384R1_MLKEM1024_CODEPOINT, X25519_MLKEM768_CODEPOINT,
 };
+
+/// The 64-byte seed `d || z` of the keys the tests build by hand.
+fn seed_of(d: u8, z: u8) -> Seed {
+    let mut bytes = [d; 64];
+    bytes[32..].fill(z);
+    Seed::from(bytes)
+}
 
 fn data(name: &str) -> Vec<u8> {
     let path = format!("{}/tests/data/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -176,9 +183,8 @@ fn two_exchanges_never_share_a_secret() {
 /// the shares and in the secret.
 #[test]
 fn x25519_mlkem768_has_the_layout_of_the_draft() {
-    let (dk, ek) =
-        ml_kem::MlKem768::generate_deterministic(&B32::from([3u8; 32]), &B32::from([4u8; 32]));
-    let ek = ek.as_bytes();
+    let dk = ml_kem::DecapsulationKey::<ml_kem::MlKem768>::from_seed(seed_of(3, 4));
+    let ek = dk.encapsulation_key().to_bytes();
     let x_secret = [7u8; 32];
     let x_public = x25519_dalek::x25519(x_secret, x25519_dalek::X25519_BASEPOINT_BYTES);
     let mut client_share = ek.as_slice().to_vec();
@@ -186,8 +192,7 @@ fn x25519_mlkem768_has_the_layout_of_the_draft() {
 
     let done = MLKEM768.start_and_complete(&client_share).unwrap();
     let (ct, server_x) = done.pub_key.split_at(1088);
-    let ct = <&ml_kem::Ciphertext<ml_kem::MlKem768>>::try_from(ct).unwrap();
-    let kem_secret = dk.decapsulate(ct).unwrap();
+    let kem_secret = dk.decapsulate_slice(ct).unwrap();
     let server_x: [u8; 32] = server_x.try_into().unwrap();
     let x_shared = x25519_dalek::x25519(x_secret, server_x);
     let mut expected = kem_secret.as_slice().to_vec();
@@ -199,9 +204,8 @@ fn x25519_mlkem768_has_the_layout_of_the_draft() {
 /// in the shares and in the secret.
 #[test]
 fn secp384r1_mlkem1024_has_the_layout_of_the_draft() {
-    let (dk, ek) =
-        ml_kem::MlKem1024::generate_deterministic(&B32::from([5u8; 32]), &B32::from([6u8; 32]));
-    let ek = ek.as_bytes();
+    let dk = ml_kem::DecapsulationKey::<ml_kem::MlKem1024>::from_seed(seed_of(5, 6));
+    let ek = dk.encapsulation_key().to_bytes();
     let ec_secret = p384::SecretKey::from_slice(&[9u8; 48]).unwrap();
     let ec_public = ec_secret.public_key();
     let mut client_share = ec_public.to_sec1_bytes().to_vec();
@@ -211,8 +215,7 @@ fn secp384r1_mlkem1024_has_the_layout_of_the_draft() {
     let done = MLKEM1024.start_and_complete(&client_share).unwrap();
     let (point, ct) = done.pub_key.split_at(97);
     let server_point = p384::PublicKey::from_sec1_bytes(point).unwrap();
-    let ct = <&ml_kem::Ciphertext<ml_kem::MlKem1024>>::try_from(ct).unwrap();
-    let kem_secret = dk.decapsulate(ct).unwrap();
+    let kem_secret = dk.decapsulate_slice(ct).unwrap();
     let ec_shared = ec_secret.diffie_hellman(&server_point);
     let mut expected = ec_shared.raw_secret_bytes().as_slice().to_vec();
     expected.extend_from_slice(kem_secret.as_slice());
