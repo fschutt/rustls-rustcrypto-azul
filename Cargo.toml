@@ -60,8 +60,10 @@ ml-kem = { version = "0.3.4", default-features = false, features = ["alloc", "ze
 # Named apart from the crate's own `zeroize` feature.
 zeroize_crate = { package = "zeroize", version = "1.8", default-features = false }
 # The TLS connector of `src/ureq_connector.rs` (feature `ureq`). ureq's own `rustls-no-provider`
-# brings rustls with `std` and `tls12`; the provider is this crate.
-ureq = { version = "3.3", default-features = false, features = ["rustls-no-provider"], optional = true }
+# brings rustls with `std` and `tls12`; the provider is this crate. The connector uses ureq's
+# `unversioned` module, which changes between minor releases (3.6 gave `TransportAdapter::new` a
+# second argument): the range is the releases it was written and tested against.
+ureq = { version = ">=3.3, <3.5", default-features = false, features = ["rustls-no-provider"], optional = true }
 
 # These two tests build `ClientConnection` and `builder_with_provider`, which rustls only has with
 # its `std` feature. The no_std test row (`--no-default-features --features tls12,alloc`) skips them.

@@ -81,6 +81,8 @@ jobs:
         with:
           toolchain: ${{ matrix.toolchain }}
       - run: cargo test --features tls12
+      - name: Test the ureq connector
+        run: cargo test --features tls12,ureq --test ureq_connector --test kx_memory
       - name: Test no_std with alloc
         run: cargo test --no-default-features --features tls12,alloc
 
