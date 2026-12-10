@@ -227,3 +227,66 @@ impl fmt::Debug for MemoryTlsTransport {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listed(provider: &Arc<rustls::crypto::CryptoProvider>) -> ureq::tls::TlsConfigBuilder {
+        TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(provider.clone())
+            .root_certs(RootCerts::Specific(Arc::new(Vec::new())))
+    }
+
+    #[test]
+    fn one_configuration_serves_every_request_with_the_same_settings() {
+        let connector = MemoryTlsConnector::new(8);
+        let provider = Arc::new(crate::provider_hybrid());
+        let tls = listed(&provider).build();
+        let first = connector.config_for(&tls).expect("built").expect("served");
+        // A request clones the agent's settings: the same configuration comes back, not a new one.
+        let second = connector
+            .config_for(&tls.clone())
+            .expect("built")
+            .expect("served");
+        assert!(Arc::ptr_eq(&first, &second));
+        assert!(first.enable_sni);
+        // Nothing is remembered until a handshake ends: building the configuration sets no hint.
+        assert_eq!(connector.sessions().memory().hosts(), 0);
+    }
+
+    #[test]
+    fn settings_that_differ_from_the_first_ones_go_to_the_connector_of_ureq() {
+        let connector = MemoryTlsConnector::new(8);
+        let provider = Arc::new(crate::provider_hybrid());
+        assert!(connector
+            .config_for(&listed(&provider).build())
+            .expect("built")
+            .is_some());
+        assert!(connector
+            .config_for(&listed(&provider).use_sni(false).build())
+            .expect("checked")
+            .is_none());
+    }
+
+    #[test]
+    fn settings_it_does_not_model_go_to_the_connector_of_ureq() {
+        let connector = MemoryTlsConnector::new(8);
+        let provider = Arc::new(crate::provider_hybrid());
+        // Verification off, and the Mozilla roots: not served here.
+        assert!(connector
+            .config_for(&listed(&provider).disable_verification(true).build())
+            .expect("checked")
+            .is_none());
+        let mozilla = TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(provider.clone())
+            .root_certs(RootCerts::WebPki)
+            .build();
+        assert!(connector.config_for(&mozilla).expect("checked").is_none());
+        // Nothing was built for them: the first served settings are still free.
+        assert!(connector
+            .config_for(&listed(&provider).build())
+            .expect("built")
+            .is_some());
+    }
+}
