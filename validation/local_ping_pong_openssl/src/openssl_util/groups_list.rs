@@ -18,6 +18,9 @@ pub struct GroupsList {
     pub ffdhe4096: bool,
     pub ffdhe6144: bool,
     pub ffdhe8192: bool,
+    /// Hybrid ML-KEM groups (OpenSSL 3.5): `X25519MLKEM768` (0x11EC) and `SecP384r1MLKEM1024` (0x11ED).
+    pub X25519MLKEM768: bool,
+    pub SecP384r1MLKEM1024: bool,
 }
 
 impl GroupsList {
@@ -36,6 +39,8 @@ impl GroupsList {
             ffdhe4096: false,
             ffdhe6144: false,
             ffdhe8192: false,
+            X25519MLKEM768: false,
+            SecP384r1MLKEM1024: false,
         }
     }
 }
@@ -56,6 +61,8 @@ impl Default for GroupsList {
             ffdhe4096: false,
             ffdhe6144: false,
             ffdhe8192: false,
+            X25519MLKEM768: false,
+            SecP384r1MLKEM1024: false,
         }
     }
 }
@@ -102,6 +109,12 @@ impl core::fmt::Display for GroupsList {
         }
         if self.ffdhe8192 {
             vec_groups.push("ffdhe8192");
+        }
+        if self.X25519MLKEM768 {
+            vec_groups.push("X25519MLKEM768");
+        }
+        if self.SecP384r1MLKEM1024 {
+            vec_groups.push("SecP384r1MLKEM1024");
         }
         write!(f, "{}", vec_groups.join(":"))
     }

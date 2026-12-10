@@ -8,6 +8,9 @@ mod rustls_util;
 pub use rustls_util::Client as RustCryptoTlsClient;
 
 #[cfg(test)]
+mod hybrid;
+
+#[cfg(test)]
 mod test {
     use super::*;
 

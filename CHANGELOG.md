@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tests/hybrid.rs`: share sizes, the layout checked against a second peer written in the test,
   refused shares, handshakes in memory, and the downgrade rules.
 
+- `validation/local_ping_pong_openssl/src/hybrid.rs`: both hybrid groups against OpenSSL 3.5 (built
+  from source by the `vendored` feature), with OpenSSL as server and as client, the retry against a
+  classical server, and the failed handshake of the provider that must not fall back.
+
 `provider()` is unchanged.
 
 ### Changed

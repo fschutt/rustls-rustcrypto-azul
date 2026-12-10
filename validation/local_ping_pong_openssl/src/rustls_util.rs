@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use rustls_rustcrypto::provider as rustcrypto_provider;
 
+use rustls::crypto::CryptoProvider;
 use rustls::RootCertStore;
 use rustls::StreamOwned as RustlsStreamOwned;
 use rustls::{ClientConfig, ClientConnection};
@@ -33,7 +34,12 @@ fn roots(ca_pinned: CertificateDer) -> RootCertStore {
 
 /// Create new ClientConfig
 fn rustcrypto_client_config(root_store: RootCertStore) -> ClientConfig {
-    rustls::ClientConfig::builder_with_provider(Arc::new(rustcrypto_provider()))
+    client_config_with(root_store, rustcrypto_provider())
+}
+
+/// Create new ClientConfig on `provider`
+fn client_config_with(root_store: RootCertStore, provider: CryptoProvider) -> ClientConfig {
+    rustls::ClientConfig::builder_with_provider(Arc::new(provider))
         .with_safe_default_protocol_versions()
         .unwrap()
         .with_root_certificates(root_store)
@@ -50,7 +56,21 @@ impl Client {
         let ca = load_ca_der(ca_pinned);
         let roots = roots(ca);
         let config = rustcrypto_client_config(roots);
+        Self::connect(config, server_addr)
+    }
 
+    /// A client on `provider` (for example `provider_hybrid()`).
+    pub fn with_provider(
+        ca_pinned: PathBuf,
+        server_addr: SocketAddr,
+        provider: CryptoProvider,
+    ) -> Self {
+        let ca = load_ca_der(ca_pinned);
+        let roots = roots(ca);
+        Self::connect(client_config_with(roots, provider), server_addr)
+    }
+
+    fn connect(config: ClientConfig, server_addr: SocketAddr) -> Self {
         let conn = rustls::ClientConnection::new(
             Arc::new(config),
             ServerName::try_from("localhost").unwrap(),
