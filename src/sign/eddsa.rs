@@ -3,7 +3,7 @@ use alloc::{boxed::Box, format, string::ToString, sync::Arc};
 use core::marker::PhantomData;
 
 use pkcs8::DecodePrivateKey;
-use pki_types::PrivateKeyDer;
+use pki_types::{alg_id, PrivateKeyDer, SubjectPublicKeyInfoDer};
 use rustls::sign::{Signer, SigningKey};
 use rustls::{SignatureAlgorithm, SignatureScheme};
 
@@ -11,6 +11,8 @@ use rustls::{SignatureAlgorithm, SignatureScheme};
 pub struct Ed25519SigningKey {
     key: Arc<ed25519_dalek::SigningKey>,
     scheme: SignatureScheme,
+    /// The public key as an RFC 5280 `SubjectPublicKeyInfo`, made once when the key is loaded.
+    spki: SubjectPublicKeyInfoDer<'static>,
 }
 
 impl TryFrom<&PrivateKeyDer<'_>> for Ed25519SigningKey {
@@ -27,6 +29,7 @@ impl TryFrom<&PrivateKeyDer<'_>> for Ed25519SigningKey {
             _ => Err("not supported".into()),
         };
         pkey.map(|kp| Self {
+            spki: rustls::sign::public_key_to_spki(&alg_id::ED25519, kp.verifying_key().as_bytes()),
             key: Arc::new(kp),
             scheme: SignatureScheme::ED25519,
         })
@@ -49,5 +52,9 @@ impl SigningKey for Ed25519SigningKey {
 
     fn algorithm(&self) -> SignatureAlgorithm {
         SignatureAlgorithm::ED25519
+    }
+
+    fn public_key(&self) -> Option<SubjectPublicKeyInfoDer<'_>> {
+        Some(self.spki.clone())
     }
 }
