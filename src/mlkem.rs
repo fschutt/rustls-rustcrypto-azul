@@ -26,7 +26,6 @@ macro_rules! mlkem_module {
         pub(crate) mod $name {
             use alloc::vec::Vec;
 
-            use ml_kem::kem::Decapsulator;
             use ml_kem::{Decapsulate, Key, KeyExport, Seed, B32};
             use rustls::Error;
             use zeroize_crate::{Zeroize, Zeroizing};
@@ -49,8 +48,8 @@ macro_rules! mlkem_module {
 
             /// The key of these bytes, when they are exactly its canonical encoding.
             fn parse(public: &[u8]) -> Result<EncapsulationKey, Error> {
-                let encoded = <&Key<EncapsulationKey>>::try_from(public)
-                    .map_err(|_| invalid_share())?;
+                let encoded =
+                    <&Key<EncapsulationKey>>::try_from(public).map_err(|_| invalid_share())?;
                 let key = EncapsulationKey::new(encoded).map_err(|_| invalid_share())?;
                 if key.to_bytes().as_slice() == public {
                     Ok(key)

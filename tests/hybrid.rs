@@ -11,7 +11,6 @@
 
 use std::sync::Arc;
 
-use ml_kem::kem::Decapsulator;
 use ml_kem::{Decapsulate, KeyExport, Seed};
 use rustls::client::WebPkiServerVerifier;
 use rustls::crypto::{CryptoProvider, SupportedKxGroup};
