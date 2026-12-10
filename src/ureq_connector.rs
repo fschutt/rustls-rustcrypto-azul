@@ -246,6 +246,8 @@ impl fmt::Debug for MemoryTlsTransport {
 
 #[cfg(test)]
 mod tests {
+    use alloc::vec::Vec;
+
     use super::*;
 
     fn listed(provider: &Arc<rustls::crypto::CryptoProvider>) -> ureq::tls::TlsConfigBuilder {
