@@ -198,16 +198,35 @@ impl KxMemory {
 /// [`KxMemory`] for the groups.
 pub struct RememberingSessions {
     memory: KxMemory,
-    tickets: ClientSessionMemoryCache,
+    /// `None`: no ticket is kept, so no session is resumed ([`RememberingSessions::kx_only`]).
+    tickets: Option<ClientSessionMemoryCache>,
 }
 
 impl RememberingSessions {
-    /// A store for `hosts` hosts, groups kept for `lifetime`.
+    /// A store for `hosts` hosts, groups kept for `lifetime`. The tickets rustls gets are kept too,
+    /// so a connection resumes the session of the last one.
+    ///
+    /// A resumed session is not verified again. Use this store for ONE configuration, or for
+    /// configurations that trust the same roots. For configurations that are built anew for each
+    /// connection, and whose roots can change in between, use [`RememberingSessions::kx_only`].
     #[must_use]
     pub fn new(hosts: usize, lifetime: Duration) -> Self {
         Self {
             memory: KxMemory::new(hosts, lifetime),
-            tickets: ClientSessionMemoryCache::new(hosts.saturating_mul(TICKETS_PER_HOST)),
+            tickets: Some(ClientSessionMemoryCache::new(
+                hosts.saturating_mul(TICKETS_PER_HOST),
+            )),
+        }
+    }
+
+    /// A store for `hosts` hosts that keeps the groups and no ticket: no session is resumed, every
+    /// connection is verified in full. It is safe to share between configurations that are built
+    /// for each connection, with roots that can change in between (a root the user distrusts).
+    #[must_use]
+    pub fn kx_only(hosts: usize, lifetime: Duration) -> Self {
+        Self {
+            memory: KxMemory::new(hosts, lifetime),
+            tickets: None,
         }
     }
 
@@ -244,15 +263,19 @@ impl ClientSessionStore for RememberingSessions {
     }
 
     fn set_tls12_session(&self, server_name: ServerName<'static>, value: Tls12ClientSessionValue) {
-        self.tickets.set_tls12_session(server_name, value);
+        if let Some(tickets) = &self.tickets {
+            tickets.set_tls12_session(server_name, value);
+        }
     }
 
     fn tls12_session(&self, server_name: &ServerName<'_>) -> Option<Tls12ClientSessionValue> {
-        self.tickets.tls12_session(server_name)
+        self.tickets.as_ref()?.tls12_session(server_name)
     }
 
     fn remove_tls12_session(&self, server_name: &ServerName<'static>) {
-        self.tickets.remove_tls12_session(server_name);
+        if let Some(tickets) = &self.tickets {
+            tickets.remove_tls12_session(server_name);
+        }
     }
 
     fn insert_tls13_ticket(
@@ -260,13 +283,15 @@ impl ClientSessionStore for RememberingSessions {
         server_name: ServerName<'static>,
         value: Tls13ClientSessionValue,
     ) {
-        self.tickets.insert_tls13_ticket(server_name, value);
+        if let Some(tickets) = &self.tickets {
+            tickets.insert_tls13_ticket(server_name, value);
+        }
     }
 
     fn take_tls13_ticket(
         &self,
         server_name: &ServerName<'static>,
     ) -> Option<Tls13ClientSessionValue> {
-        self.tickets.take_tls13_ticket(server_name)
+        self.tickets.as_ref()?.take_tls13_ticket(server_name)
     }
 }

@@ -44,7 +44,9 @@ every connection forgets it each time.
 - `kx_memory::RememberingSessions` is a session store for one long-lived configuration:
   `config.resumption = Resumption::store(Arc::new(RememberingSessions::new(hosts, KX_HINT_LIFETIME)))`.
   It is bounded (`hosts`), forgets after 24 hours, and belongs to the configuration. It needs the
-  `std` feature.
+  `std` feature. It keeps the tickets of rustls too, and a resumed session is not verified again:
+  share it between configurations that trust the same roots only. `RememberingSessions::kx_only`
+  keeps the groups and no ticket, for configurations that are built for each connection.
 - `ureq_connector::MemoryTlsConnector` (feature `ureq`) is a connector for ureq 3 that builds the
   configuration once for its agent. It goes after the TCP connector in the chain of the agent.
 

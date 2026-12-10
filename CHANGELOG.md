@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the hybrid groups the loss costs one `HelloRetryRequest` round trip per connection to a server
   that does not know the first group. The store holds at most the number of hosts it is given,
   forgets the host set longest ago for a new one, and forgets a host after 24 hours. An optional
-  `Notice` callback says once that the memory is full.
+  `Notice` callback says once that the memory is full. `RememberingSessions::kx_only` keeps the
+  groups and no ticket: no session is resumed, so it is safe to share between configurations that
+  are built for each connection with roots that can change in between.
 - `ureq_connector` (feature `ureq`): `MemoryTlsConnector`, a connector for ureq 3 that builds one
   rustls configuration for the agent, with `RememberingSessions` as its session store. ureq builds
   a configuration for every request that has settings of its own, such as a timeout. The connector

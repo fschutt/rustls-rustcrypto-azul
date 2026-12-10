@@ -203,6 +203,21 @@ fn the_store_says_what_its_memory_says() {
 }
 
 #[test]
+fn a_store_for_configurations_built_anew_keeps_the_groups_and_no_session() {
+    let store = RememberingSessions::kx_only(4, KX_HINT_LIFETIME);
+    store.set_kx_hint(host("a.kx-only.example"), NamedGroup::X25519MLKEM768);
+    assert_eq!(
+        store.kx_hint(&host("a.kx-only.example")),
+        Some(NamedGroup::X25519MLKEM768)
+    );
+    assert!(store
+        .take_tls13_ticket(&host("a.kx-only.example"))
+        .is_none());
+    assert!(store.tls12_session(&host("a.kx-only.example")).is_none());
+    assert_eq!(store.memory().hosts(), 1);
+}
+
+#[test]
 fn the_store_does_not_print_its_tickets() {
     let text = format!("{:?}", RememberingSessions::new(4, KX_HINT_LIFETIME));
     assert!(text.starts_with("RememberingSessions"), "{text}");
