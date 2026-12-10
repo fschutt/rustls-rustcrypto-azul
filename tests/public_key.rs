@@ -1,7 +1,6 @@
 // The Ed25519 signing key the provider loads: its public key as a `SubjectPublicKeyInfo`, and its
 // signature, against test 1 of RFC 8032 (section 7.1: the empty message).
 
-use rustls::crypto::KeyProvider;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 use rustls::{SignatureAlgorithm, SignatureScheme};
 use rustls_rustcrypto as provider;
