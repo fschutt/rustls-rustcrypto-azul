@@ -17,7 +17,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{HandshakeKind, NamedGroup, ServerConfig, ServerConnection, StreamOwned};
 use rustls_rustcrypto::kx_memory::KX_HINT_LIFETIME;
-use rustls_rustcrypto::ureq_connector::MemoryTlsConnector;
+use rustls_rustcrypto::ureq_connector::{connector, MemoryTlsConnector};
 use ureq::tls::{Certificate, RootCerts, TlsConfig, TlsProvider};
 use ureq::unversioned::resolver::DefaultResolver;
 use ureq::unversioned::transport::{Connector, TcpConnector};
@@ -128,10 +128,7 @@ fn agent_with(connector: impl Connector) -> Agent {
 }
 
 fn remembering(hosts: usize) -> Agent {
-    agent_with(
-        ().chain(TcpConnector::default())
-            .chain(MemoryTlsConnector::new(hosts)),
-    )
+    agent_with(connector(hosts))
 }
 
 /// A request with a timeout of its own (what makes ureq build a configuration for the request).

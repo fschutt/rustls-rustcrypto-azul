@@ -11,10 +11,12 @@
 //! agent, in the place of ureq's own TLS connector:
 //!
 //! ```ignore
-//! use ureq::unversioned::transport::{Connector, TcpConnector};
-//! let connector = ().chain(TcpConnector::default()).chain(MemoryTlsConnector::new(64));
-//! let agent = ureq::Agent::with_parts(config, connector, resolver);
+//! let agent = ureq::Agent::with_parts(config, rustls_rustcrypto::ureq_connector::connector(64), resolver);
 //! ```
+//!
+//! [`connector`] is ureq's default chain without SOCKS (CONNECT proxy, TCP) with this TLS
+//! connector at its end. A program that wants SOCKS builds the chain itself and ends it with
+//! [`MemoryTlsConnector`].
 //!
 //! It serves what an agent with pinned or listed root certificates uses: rustls, specific root
 //! certificates, no client certificate, verification on. Everything else (verification switched
@@ -39,12 +41,21 @@ use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::unversioned::transport::{
-    Buffers, ConnectionDetails, Connector, LazyBuffers, NextTimeout, RustlsConnector, Transport,
-    TransportAdapter,
+    Buffers, ConnectProxyConnector, ConnectionDetails, Connector, LazyBuffers, NextTimeout,
+    RustlsConnector, TcpConnector, Transport, TransportAdapter,
 };
 use ureq::Error;
 
 use crate::kx_memory::{RememberingSessions, KX_HINT_LIFETIME};
+
+/// ureq's default connector chain without SOCKS (a CONNECT proxy, then TCP) with a
+/// [`MemoryTlsConnector`] remembering `hosts` hosts (0: none) at its end.
+#[must_use]
+pub fn connector(hosts: usize) -> impl Connector<(), Out = Box<dyn Transport>> {
+    ().chain(ConnectProxyConnector::default())
+        .chain(TcpConnector::default())
+        .chain(MemoryTlsConnector::new(hosts))
+}
 
 /// The configuration built from the first request's TLS settings, and a hash of them.
 #[derive(Debug)]
