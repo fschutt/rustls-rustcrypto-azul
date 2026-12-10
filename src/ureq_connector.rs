@@ -18,10 +18,11 @@
 //! connector at its end. A program that wants SOCKS builds the chain itself and ends it with
 //! [`MemoryTlsConnector`].
 //!
-//! It serves what an agent with pinned or listed root certificates uses: rustls, specific root
-//! certificates, no client certificate, verification on. Everything else (verification switched
-//! off, the Mozilla or platform roots, a client certificate, settings that differ from the first
-//! request's) goes to ureq's own connector, so it works as it always did, without the memory.
+//! It serves what an agent with pinned, listed or Mozilla root certificates uses: rustls, specific
+//! root certificates or the Mozilla roots (`RootCerts::WebPki`), no client certificate,
+//! verification on. Everything else (verification switched off, the platform verifier, a client
+//! certificate, settings that differ from the first request's) goes to ureq's own connector, so it
+//! works as it always did, without the memory.
 //!
 //! The memory belongs to the connector, so to the agent that owns it. There is no global state.
 //! The connector uses ureq's `unversioned` module, which ureq may change in any release; the
@@ -112,12 +113,10 @@ impl MemoryTlsConnector {
     /// The configuration for `tls`, built on first use; `None` where this connector does not serve
     /// the settings.
     fn config_for(&self, tls: &TlsConfig) -> Result<Option<Arc<ClientConfig>>, Error> {
-        let RootCerts::Specific(certs) = tls.root_certs() else {
-            return Ok(None);
-        };
         if tls.provider() != TlsProvider::Rustls
             || tls.client_cert().is_some()
             || tls.disable_verification()
+            || !matches!(tls.root_certs(), RootCerts::Specific(_) | RootCerts::WebPki)
         {
             return Ok(None);
         }
@@ -131,8 +130,14 @@ impl MemoryTlsConnector {
             .clone()
             .unwrap_or_else(|| Arc::new(crate::provider_hybrid()));
         let mut roots = RootCertStore::empty();
-        let _ = roots
-            .add_parsable_certificates(certs.iter().map(|cert| CertificateDer::from(cert.der())));
+        match tls.root_certs() {
+            RootCerts::Specific(certs) => {
+                let _ = roots.add_parsable_certificates(
+                    certs.iter().map(|cert| CertificateDer::from(cert.der())),
+                );
+            }
+            _ => roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned()),
+        }
         let mut config = ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(rustls::ALL_VERSIONS)
             .map_err(Error::Rustls)?
@@ -281,19 +286,34 @@ mod tests {
     }
 
     #[test]
+    fn the_mozilla_roots_are_served_with_the_memory() {
+        let connector = MemoryTlsConnector::new(8);
+        let provider = Arc::new(crate::provider_hybrid());
+        let mozilla = TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(provider)
+            .root_certs(RootCerts::WebPki)
+            .build();
+        let config = connector
+            .config_for(&mozilla)
+            .expect("built")
+            .expect("served");
+        assert!(config.enable_sni);
+    }
+
+    #[test]
     fn settings_it_does_not_model_go_to_the_connector_of_ureq() {
         let connector = MemoryTlsConnector::new(8);
         let provider = Arc::new(crate::provider_hybrid());
-        // Verification off, and the Mozilla roots: not served here.
+        // Verification off, and the platform verifier: not served here.
         assert!(connector
             .config_for(&listed(&provider).disable_verification(true).build())
             .expect("checked")
             .is_none());
-        let mozilla = TlsConfig::builder()
+        let platform = TlsConfig::builder()
             .unversioned_rustls_crypto_provider(provider.clone())
-            .root_certs(RootCerts::WebPki)
+            .root_certs(RootCerts::PlatformVerifier)
             .build();
-        assert!(connector.config_for(&mozilla).expect("checked").is_none());
+        assert!(connector.config_for(&platform).expect("checked").is_none());
         // Nothing was built for them: the first served settings are still free.
         assert!(connector
             .config_for(&listed(&provider).build())
