@@ -59,6 +59,13 @@ x25519-dalek = { version = "3", default-features = false }
 ml-kem = { version = "0.3.4", default-features = false, features = ["alloc", "zeroize"] }
 # Named apart from the crate's own `zeroize` feature.
 zeroize_crate = { package = "zeroize", version = "1.8", default-features = false }
+# The TLS connector of `src/ureq_connector.rs` (feature `ureq`). ureq's own `rustls-no-provider`
+# brings rustls with `std` and `tls12`; the provider is this crate. The connector uses ureq's
+# `unversioned` module, which changes between minor releases (3.6 gave `TransportAdapter::new` a
+# second argument): the range is the releases it was written and tested against.
+ureq = { version = ">=3.3, <3.5", default-features = false, features = ["rustls-no-provider"], optional = true }
+# The Mozilla roots, for an agent that trusts them (`RootCerts::WebPki`, ureq's default).
+webpki-roots = { version = "1", default-features = false, optional = true }
 
 # These two tests build `ClientConnection` and `builder_with_provider`, which rustls only has with
 # its `std` feature. The no_std test row (`--no-default-features --features tls12,alloc`) skips them.
@@ -70,6 +77,14 @@ required-features = ["std"]
 name = "hybrid"
 required-features = ["std"]
 
+[[test]]
+name = "kx_memory"
+required-features = ["std"]
+
+[[test]]
+name = "ureq_connector"
+required-features = ["ureq"]
+
 [features]
 default =["std", "tls12", "zeroize"]
 logging = ["rustls/logging"]
@@ -80,6 +95,9 @@ tls12 = ["rustls/tls12"]
 
 # TODO: go through all of these that what gets exposed re: std error type
 std = ["alloc", "pki-types/std", "rustls/std"]
+# A TLS connector for ureq 3 that keeps one configuration and the key exchange memory of
+# `kx_memory` (see `ureq_connector`). Off by default: ureq is not a dependency of the provider.
+ureq = ["std", "dep:ureq", "dep:webpki-roots"]
 # TODO: go through all of these to ensure to_vec etc. impls are exposed
 alloc = ["pki-types/alloc", "aead/alloc", "ed25519-dalek/alloc"]
 zeroize = ["ed25519-dalek/zeroize", "x25519-dalek/zeroize"]
