@@ -33,6 +33,21 @@
 
 [RustCrypto]-based provider implementation for version 0.23 of [rustls], maintained by the RustCrypto organization.
 
+## Remembering the key exchange group of a host
+
+With `provider_hybrid()` a client offers the key share of `SecP384r1MLKEM1024` first. A server that
+knows `X25519MLKEM768` or a classical group only answers with a `HelloRetryRequest`, and the
+handshake takes one more round trip. rustls remembers the group a handshake ended with, but only in
+the session store of the configuration it connects with. A program that builds a configuration for
+every connection forgets it each time.
+
+- `kx_memory::RememberingSessions` is a session store for one long-lived configuration:
+  `config.resumption = Resumption::store(Arc::new(RememberingSessions::new(hosts, KX_HINT_LIFETIME)))`.
+  It is bounded (`hosts`), forgets after 24 hours, and belongs to the configuration. It needs the
+  `std` feature.
+- `ureq_connector::MemoryTlsConnector` (feature `ureq`) is a connector for ureq 3 that builds the
+  configuration once for its agent. It goes after the TCP connector in the chain of the agent.
+
 ## ⚠️USE THIS AT YOUR OWN RISK! DO NOT USE THIS IN PRODUCTION⚠️
 
 Not only that this is incomplete that only few selected TLS suites implemented (it should be well enough to cover 70% of the usage), but the elephant in the room is that neither did rustls nor RustCrypto packages were formally verified and certified with FIPS compliance.

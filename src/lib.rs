@@ -38,6 +38,9 @@ compile_error!("Rustls currently does not support alloc-less environments");
 #[cfg(feature = "alloc")]
 extern crate alloc;
 
+#[cfg(feature = "std")]
+extern crate std;
+
 #[cfg(feature = "alloc")]
 use alloc::sync::Arc;
 
@@ -287,8 +290,12 @@ mod hash;
 mod hmac;
 mod kx;
 pub mod kx_hybrid;
+#[cfg(feature = "std")]
+pub mod kx_memory;
 mod misc;
 mod mlkem;
 pub mod quic;
 pub mod sign;
+#[cfg(feature = "ureq")]
+pub mod ureq_connector;
 mod verify;
