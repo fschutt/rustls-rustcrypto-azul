@@ -6,7 +6,7 @@ RustCrypto organization (azul's fork of rustls-rustcrypto: the unreleased upstre
 elliptic-curve 0.14 / crypto-bigint 0.7 generation, published so dependents need no [patch];
 otherwise upstream's code)
 """
-version = "0.1.4"
+version = "0.1.5"
 authors = ["RustCrypto Developers"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"
@@ -61,9 +61,9 @@ ml-kem = { version = "0.3.4", default-features = false, features = ["alloc", "ze
 zeroize_crate = { package = "zeroize", version = "1.8", default-features = false }
 # The TLS connector of `src/ureq_connector.rs` (feature `ureq`). ureq's own `rustls-no-provider`
 # brings rustls with `std` and `tls12`; the provider is this crate. The connector uses ureq's
-# `unversioned` module, which changes between minor releases (3.6 gave `TransportAdapter::new` a
+# `unversioned` module, which changes between minor releases (3.5 gave `TransportAdapter::new` a
 # second argument): the range is the releases it was written and tested against.
-ureq = { version = ">=3.3, <3.5", default-features = false, features = ["rustls-no-provider"], optional = true }
+ureq = { version = ">=3.5, <3.7", default-features = false, features = ["rustls-no-provider"], optional = true }
 # The Mozilla roots, for an agent that trusts them (`RootCerts::WebPki`, ureq's default).
 webpki-roots = { version = "1", default-features = false, optional = true }
 

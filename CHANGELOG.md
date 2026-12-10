@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## rustls-rustcrypto-azul 0.1.5 - 2026-12-10
+
+### Changed
+- `ureq_connector` (feature `ureq`) follows ureq 3.5 and 3.6: the range of the dependency is now
+  `>=3.5, <3.7`, it was `>=3.3, <3.5`. ureq 3.5 gave `TransportAdapter::new` a clock, and made its
+  own TLS connector finish the handshake when the connection is made. `MemoryTlsConnector` does
+  both. A refused certificate or a dead server is now an error of the connection, inside the time
+  the connection may take. Nothing else of the connector changed. A program on ureq 3.3 or 3.4
+  stays on 0.1.4.
+
+### Added
+- The CI of the crate runs the connector tests twice: on the newest ureq the range allows, and on
+  ureq 3.5.2, the oldest release of the range that was tested.
+
 ## rustls-rustcrypto-azul 0.1.4 - 2026-12-10
 
 ### Added

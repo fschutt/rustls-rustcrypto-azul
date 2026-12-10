@@ -83,6 +83,10 @@ jobs:
       - run: cargo test --features tls12
       - name: Test the ureq connector
         run: cargo test --features tls12,ureq --lib --test ureq_connector --test kx_memory
+      - name: Test the ureq connector on ureq 3.5.2
+        run: |
+          cargo update -p ureq --precise 3.5.2
+          cargo test --features tls12,ureq --lib --test ureq_connector --test kx_memory
       - name: Test no_std with alloc
         run: cargo test --no-default-features --features tls12,alloc
 

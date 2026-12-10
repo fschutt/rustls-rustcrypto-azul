@@ -26,7 +26,9 @@
 //!
 //! The memory belongs to the connector, so to the agent that owns it. There is no global state.
 //! The connector uses ureq's `unversioned` module, which ureq may change in any release; the
-//! `ureq` feature of this crate follows ureq 3.
+//! `ureq` feature of this crate follows ureq 3.5 and 3.6 (`>=3.5, <3.7`). ureq 3.5 gave
+//! `TransportAdapter::new` a clock and made its own TLS connector finish the handshake when the
+//! connection is made. This connector does the same.
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -186,11 +188,16 @@ impl<In: Transport> Connector<In> for MemoryTlsConnector {
         let name = ServerName::try_from(host)
             .map_err(|_| Error::Tls("the host name is not a valid TLS server name"))?
             .to_owned();
-        let connection = ClientConnection::new(config, name).map_err(Error::Rustls)?;
+        let mut connection = ClientConnection::new(config, name).map_err(Error::Rustls)?;
         let below: Box<dyn Transport> = Box::new(transport);
+        let mut sock = TransportAdapter::new(below, details.current_time.clone());
+        // The handshake runs now, inside the time the connection may take, as in ureq's own
+        // connector: a refused certificate or a dead server is an error of the connection.
+        sock.set_timeout(details.timeout);
+        connection.complete_io(&mut sock)?;
         let stream = StreamOwned {
             conn: connection,
-            sock: TransportAdapter::new(below),
+            sock,
         };
         let buffers = LazyBuffers::new(
             details.config.input_buffer_size(),
