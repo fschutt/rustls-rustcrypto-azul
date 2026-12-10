@@ -1,5 +1,5 @@
 //! A TLS connector for ureq 3 that keeps one client configuration and the key exchange memory of
-//! [`RememberingSessions`](crate::kx_memory::RememberingSessions).
+//! [`RememberingSessions`].
 //!
 //! ureq builds a new rustls configuration for every request that has settings of its own (a
 //! timeout is one), so the group a host took in its last handshake is lost with each request, and
