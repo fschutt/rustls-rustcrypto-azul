@@ -7,5 +7,7 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 rustls = { version = "0.23", default-features = false, features = ["std"] }
 rustls-rustcrypto = { package = "rustls-rustcrypto-azul", path = "../../" }
-openssl = { version = "0.10", default-features = false }
+# The hybrid key exchange groups (ML-KEM) need OpenSSL 3.5; the system library of the runner is older, so
+# the crate builds its own (openssl-src).
+openssl = { version = "0.10", default-features = false, features = ["vendored"] }
 pem-rfc7468 = { version = "1", default-features = false, features = ["alloc"] }
