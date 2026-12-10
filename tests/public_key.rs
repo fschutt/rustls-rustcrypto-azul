@@ -33,8 +33,13 @@ fn loaded() -> std::sync::Arc<dyn rustls::sign::SigningKey> {
 fn ed25519_public_key_is_the_spki_of_the_key() {
     let key = loaded();
     assert_eq!(key.algorithm(), SignatureAlgorithm::ED25519);
-    let spki = key.public_key().expect("an Ed25519 key reports its public key");
-    assert_eq!(spki.as_ref(), [hex(SPKI_PREFIX), hex(PUBLIC)].concat().as_slice());
+    let spki = key
+        .public_key()
+        .expect("an Ed25519 key reports its public key");
+    assert_eq!(
+        spki.as_ref(),
+        [hex(SPKI_PREFIX), hex(PUBLIC)].concat().as_slice()
+    );
 }
 
 #[test]
