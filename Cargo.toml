@@ -6,7 +6,7 @@ RustCrypto organization (azul's fork of rustls-rustcrypto: the unreleased upstre
 elliptic-curve 0.14 / crypto-bigint 0.7 generation, published so dependents need no [patch];
 otherwise upstream's code)
 """
-version = "0.1.3"
+version = "0.1.4"
 authors = ["RustCrypto Developers"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"

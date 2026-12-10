@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## rustls-rustcrypto-azul 0.1.3 - 2026-12-10
+## rustls-rustcrypto-azul 0.1.4 - 2026-12-10
 
 ### Added
 - `kx_memory` (feature `std`): `RememberingSessions`, a rustls `ClientSessionStore` that keeps the
@@ -21,10 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rustls configuration for the agent, with `RememberingSessions` as its session store. ureq builds
   a configuration for every request that has settings of its own, such as a timeout. The connector
   takes the place of ureq's TLS connector in the chain of an agent. Settings it does not model
-  (verification off, the Mozilla roots, a client certificate) go to ureq's own connector.
+  (verification off, the platform verifier, a client certificate) go to ureq's own connector. Pinned,
+  listed and Mozilla roots are served.
 - `tests/kx_memory.rs` and `tests/ureq_connector.rs`: the memory with the time passed in, and the
   connector against a stand-in server that knows one group only (one retry for the first request,
   none for the next ones, one per request without the connector).
+
+## rustls-rustcrypto-azul 0.1.3 - 2026-12-10
 
 ### Changed
 - The ML-KEM half of the hybrid groups is `ml-kem` 0.3.4 on the stable `kem` 0.3.0. 0.1.2 used
